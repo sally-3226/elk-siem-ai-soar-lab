@@ -1,0 +1,52 @@
+[
+  {
+    "scan_id": 1001,
+    "host_ip": "10.0.0.11",
+    "hostname": "web-prod-01",
+    "os": "Rocky Linux 9",
+    "item_code": "CCE-SSH-001",
+    "title": "Root remote SSH login permitted",
+    "decision": "FAIL",
+    "audit_date": "2026-12-25T10:00:00+09:00"
+  },
+  {
+    "scan_id": 1001,
+    "host_ip": "10.0.0.11",
+    "hostname": "web-prod-01",
+    "os": "Rocky Linux 9",
+    "item_code": "CCE-WEB-002",
+    "title": "Upload directory allows script execution",
+    "decision": "FAIL",
+    "audit_date": "2026-12-25T10:00:00+09:00"
+  },
+  {
+    "scan_id": 1001,
+    "host_ip": "10.0.0.11",
+    "hostname": "web-prod-01",
+    "os": "Rocky Linux 9",
+    "item_code": "CCE-PERM-003",
+    "title": "/etc/shadow file permission check",
+    "decision": "PASS",
+    "audit_date": "2026-12-25T10:00:00+09:00"
+  },
+  {
+    "scan_id": 1002,
+    "host_ip": "10.0.0.12",
+    "hostname": "app-prod-02",
+    "os": "Debian 12",
+    "item_code": "CCE-AUTH-004",
+    "title": "Password minimum length policy not configured",
+    "decision": "FAIL",
+    "audit_date": "2026-12-25T10:05:00+09:00"
+  },
+  {
+    "scan_id": 1002,
+    "host_ip": "10.0.0.12",
+    "hostname": "app-prod-02",
+    "os": "Debian 12",
+    "item_code": "CCE-SVC-005",
+    "title": "Unnecessary legacy service disabled",
+    "decision": "PASS",
+    "audit_date": "2026-12-25T10:05:00+09:00"
+  }
+]
