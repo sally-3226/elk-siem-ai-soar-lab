@@ -149,6 +149,3 @@ python3 alerter/elk_discord_alerter.py --lookback-minutes 60
 
 ---
 
-## 6. 앞으로 해 볼 것
-- [ ] **AWS CloudTrail 연동:** CloudTrail 로그를 S3 → Logstash(`aws-cloudtrail-*`)로 받아 온프레미스 + 클라우드 통합 확인
-- [ ] **CVE 정보 추가:** 취약점 데이터에 CVE 심각도(CVSS) 같이 표시
