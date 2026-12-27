@@ -122,22 +122,6 @@ curl -s "http://localhost:9200/vuln-scan-*/_count?pretty"
    - `Realtime-Detect`: 인덱스 `realtime-detect-*`, 시간 필드 `@timestamp`
    - `Vuln-Scan`: 인덱스 `vuln-scan-*`, 시간 필드 `@timestamp`
 3. **Dashboard → Create dashboard**에서 두 데이터를 올리고, 상단 **Controls → Add control**로 `host.ip`를 추가하면 `10.0.0.11` 기준으로 탐지 로그와 취약점을 같이 볼 수 있습니다.
-
-### 5) Discord + Gemini 자동 알림 실행
-```bash
-# .env 파일 생성 후 실제 Webhook URL, Gemini API Key 입력
-cp .env.example .env
-chmod 600 .env
-
-# 수동 테스트 (최근 60분 조회)
-python3 alerter/elk_discord_alerter.py --lookback-minutes 60
-
-# 1분마다 실행되도록 Cron 등록
-(crontab -l 2>/dev/null; echo "* * * * * /usr/bin/python3 $(pwd)/alerter/elk_discord_alerter.py --lookback-minutes 15 >> /var/log/elk-discord-alerter.log 2>&1") | crontab -
-```
-
----
-
 ## 5. 만들면서 해결한 문제들
 
 | 문제 | 원인 | 해결 |
@@ -147,5 +131,63 @@ python3 alerter/elk_discord_alerter.py --lookback-minutes 60
 | Discord 403 오류 | Python 기본 User-Agent를 Cloudflare가 차단 | 요청 헤더에 `User-Agent`를 직접 지정 |
 | Gemini API 404 오류 | 기존 모델(`gemini-2.5-flash-lite`) 사용 불가 | `gemini-3.5-flash-lite`로 변경하고, 실패해도 기본 알림이 가도록 예외 처리 |
 
----
+### 예시 ① Logstash 전처리 전/후 (NULL 문자 제거 · 파싱 · 위험도 분류)
+Syslog 원본이 한 줄짜리 텍스트로 오고 맨 끝에 눈에 보이지 않는 `\u0000`이 붙어 있어, 그냥 Grok으로 자르면 파싱에 실패했습니다. Ruby 필터로 끝부분을 정리한 뒤 항목별로 나눠 저장했습니다.
 
+```text
+# 전처리 전 (원본 Syslog 예시 — IP/경로 범용화)
+<14>Dec 25 18:15:36 sec-detector(10.0.0.11): 2026-12-25 18:15:26 filechange status=0 /var/www/html/uploads/test.jsp\n\u0000
+```
+
+```json
+// 처리 후 (Elasticsearch 저장 JSON)
+{
+  "host": { "ip": "10.0.0.11" },
+  "event_type": "filechange",
+  "severity": "HIGH",
+  "file_path": "/var/www/html/uploads/test.jsp",
+  "detect_time": "2026-12-25 18:15:26"
+}
+```
+
+### 예시 ② SELinux 볼륨 마운트 옵션 (`:ro,Z`)
+컨테이너가 설정 파일을 읽지 못할 때 `docker-compose.yml` 마운트 끝에 `:ro,Z`를 붙여 읽기 전용 + 컨테이너 라벨을 적용했습니다.
+
+```yaml
+volumes:
+  - ./logstash/pipeline:/usr/share/logstash/pipeline:ro,Z
+```
+
+### 예시 ③ Discord 403 차단 우회 (`User-Agent` 지정)
+`urllib` 기본 요청은 `Python-urllib`으로 인식돼 403으로 막혀서, 요청 헤더에 `User-Agent`를 직접 넣었습니다.
+
+```python
+headers = {
+    "Content-Type": "application/json",
+    "User-Agent": "Mozilla/5.0 (ELK-SIEM-AI-Alerter/1.0)",
+}
+```
+
+### 예시 ④ AI API 장애 시 기본 알림 유지 (Fallback)
+모델명 404 오류처럼 AI 응답이 실패해도 보안 알림 자체가 빠지지 않게, 기본 정보 카드에 아래 문구만 붙여 그대로 발송되도록 했습니다.
+
+```text
+AI guide temporarily unavailable — inspect raw event in Kibana.
+```
+
+### 실제 수신한 Discord 알림 예시 (범용화)
+```text
+🚨 [CRITICAL] Realtime Threat Detected (webshell)
+대상 서버: 10.0.0.11 | 위험도: CRITICAL
+파일: /var/www/html/uploads/cmd_shell.jsp
+
+🤖 AI 위협 요약 및 조치 가이드
+웹서버 업로드 경로에 원격 코드 실행이 가능한 JSP 웹셸 파일이 탐지되었습니다.
+
+# 1. 웹셸 파일 격리(백업) 및 삭제
+mv /var/www/html/uploads/cmd_shell.jsp /tmp/cmd_shell.jsp.bak && rm -f /var/www/html/uploads/cmd_shell.jsp
+# 2. 최근 60분 내 업로드된 의심 파일 확인
+find /var/www/html/uploads/ -type f -mmin -60 -ls
+# 3. 웹서버 로그에서 요청 IP 확인
+grep -i "cmd_shell.jsp" /var/log/httpd/access_log /var/log/nginx/access.log 2>/dev/null
+```
